@@ -6,6 +6,7 @@
 /public/addons_files
 /storage/*.key
 /vendor
+/storage/logs/laravel.log
 .env
 .env.backup
 .env.production
@@ -19,4 +20,4 @@ yarn-error.log
 /.idea
 /.vscode
 /vendor/srmklive/paypal/tests/Mocks/samples
-public/uploads/media/
+public/uploads/media/storage/logs/

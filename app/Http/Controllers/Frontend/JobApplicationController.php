@@ -84,17 +84,30 @@ class JobApplicationController extends Controller
             // Check if user has completed screening test
             $screeningResult = $this->getUserScreeningResult($user);
             
-            if ($isLoggedIn) {
-                if ($screeningResult && $screeningResult->is_passed) {
-                    // Reuse screening result, skip test invitation
-                    $this->createApplicationWithExistingScreening($applicant, $application, $screeningResult);
-                    
-                    // Send waiting notification (tanpa URL test)
-                    $this->sendWaitingNotification($applicant);
-                } else {
-                    // Send screening test invitation
-                    $this->sendTestInvitation($applicant);
-                }
+            \Log::info('Screening Test Check Debug:', [
+                'is_logged_in' => $isLoggedIn,
+                'user_id' => $user ? $user->id : null,
+                'applicant_id' => $applicant->id,
+                'screening_result' => $screeningResult ? [
+                    'id' => $screeningResult->id,
+                    'is_passed' => $screeningResult->is_passed,
+                    'score' => $screeningResult->score,
+                    'completed_at' => $screeningResult->completed_at
+                ] : null
+            ]);
+            
+            // Check screening result regardless of login status
+            if ($screeningResult && $screeningResult->is_passed) {
+                \Log::info('Reusing existing screening result, skipping test invitation');
+                // Reuse screening result, skip test invitation
+                $this->createApplicationWithExistingScreening($applicant, $application, $screeningResult);
+                
+                // Send waiting notification (tanpa URL test)
+                $this->sendWaitingNotification($applicant);
+            } else {
+                \Log::info('No existing screening result or not passed, sending test invitation');
+                // Send screening test invitation
+                $this->sendTestInvitation($applicant);
             }
 
             return response()->json([
@@ -202,18 +215,40 @@ class JobApplicationController extends Controller
 
     private function getUserScreeningResult($user)
     {
-        if (!$user) return null;
+        if (!$user) {
+            \Log::info('getUserScreeningResult: No user provided');
+            return null;
+        }
         
         $applicant = Applicant::where('user_id', $user->id)->first();
-        if (!$applicant) return null;
+        if (!$applicant) {
+            \Log::info('getUserScreeningResult: No applicant found for user', ['user_id' => $user->id]);
+            return null;
+        }
         
-        return TestSession::where('applicant_id', $applicant->id)
+        \Log::info('getUserScreeningResult: Looking for screening test for applicant', [
+            'applicant_id' => $applicant->id,
+            'user_id' => $user->id
+        ]);
+        
+        $screeningResult = TestSession::where('applicant_id', $applicant->id)
             ->whereHas('package', function($query) {
                 $query->where('is_screening_test', true);
             })
             ->where('status', 'completed')
             ->where('is_passed', true)
             ->first();
+            
+        \Log::info('getUserScreeningResult: Found screening result', [
+            'screening_result' => $screeningResult ? [
+                'id' => $screeningResult->id,
+                'is_passed' => $screeningResult->is_passed,
+                'score' => $screeningResult->score,
+                'status' => $screeningResult->status
+            ] : null
+        ]);
+        
+        return $screeningResult;
     }
 
     private function createApplicationWithExistingScreening($applicant, $application, $screeningResult)

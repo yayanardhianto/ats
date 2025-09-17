@@ -244,7 +244,8 @@ class TestController extends Controller
             'answer_text' => 'nullable|string',
             'selected_option_id' => 'nullable|exists:test_question_options,id',
             'scale_value' => 'nullable|integer|min:1|max:10',
-            'video_answer' => 'nullable|string'
+            'video_answer' => 'nullable|string',
+            'video_text_fallback' => 'nullable|string'
         ]);
 
         $question = TestQuestion::findOrFail($request->question_id);
@@ -278,10 +279,17 @@ class TestController extends Controller
             $answerData['is_correct'] = true; // All scale answers are considered valid
             $answerData['points_earned'] = $request->scale_value ? round(($request->scale_value / 10) * $question->points) : 0;
         } elseif ($question->isVideoRecord()) {
-            $answerData['video_answer'] = $request->video_answer;
+            // Handle video answer or text fallback
+            if ($request->video_answer) {
+                $answerData['video_answer'] = $request->video_answer;
+                $answerData['points_earned'] = $question->points;
+            } elseif ($request->video_text_fallback) {
+                // Store text fallback as answer_text for video questions
+                $answerData['answer_text'] = $request->video_text_fallback;
+                $answerData['points_earned'] = $question->points * 0.8; // Slightly lower points for text fallback
+            }
             // Video record questions are automatically scored
-            $answerData['is_correct'] = true; // All video answers are considered valid
-            $answerData['points_earned'] = $request->video_answer ? $question->points : 0;
+            $answerData['is_correct'] = true; // All video answers (or text fallback) are considered valid
         } else {
             $answerData['answer_text'] = $request->answer_text;
             // Essay questions need manual grading

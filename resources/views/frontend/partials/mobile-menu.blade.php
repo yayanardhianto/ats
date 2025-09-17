@@ -55,12 +55,12 @@
                     </span>
                 </a>
             @else
-                <a href="{{ route('login') }}" class="btn">
+                <button type="button" class="btn" data-bs-toggle="modal" data-bs-target="#loginModal">
                     <span class="link-effect text-uppercase">
                         <span class="effect-1">{{ __('Sign In') }}</span>
                         <span class="effect-1">{{ __('Sign In') }}</span>
                     </span>
-                </a>
+                </button>
             @endauth
         </div>
         <div class="sidebar-wrap">

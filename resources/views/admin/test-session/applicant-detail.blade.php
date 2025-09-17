@@ -147,8 +147,22 @@
                                             </small>
                                         </div>
                                     </div>
+                                @elseif($answer->answer_text)
+                                    <div class="video-answer-container">
+                                        <div class="d-flex align-items-center mb-2">
+                                            <i class="fas fa-file-text text-info me-2"></i>
+                                            <strong>{{ __('Text Testimonial') }}</strong>
+                                        </div>
+                                        <div class="text-break">{{ $answer->answer_text }}</div>
+                                        <div class="mt-1">
+                                            <small class="text-muted">
+                                                <i class="fas fa-info-circle"></i>
+                                                {{ __('Text testimonial provided (camera not available)') }}
+                                            </small>
+                                        </div>
+                                    </div>
                                 @else
-                                    <span class="text-muted">{{ __('No video recorded') }}</span>
+                                    <span class="text-muted">{{ __('No answer provided') }}</span>
                                 @endif
                             @else
                                 <span class="text-muted">{{ __('No answer') }}</span>

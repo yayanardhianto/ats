@@ -121,6 +121,9 @@ Route::post('tests/answer/{session}', [\App\Http\Controllers\Frontend\TestContro
 Route::post('tests/complete/{session}', [\App\Http\Controllers\Frontend\TestController::class, 'complete'])->name('test.complete');
 Route::post('test/upload-video', [\App\Http\Controllers\Frontend\TestController::class, 'uploadVideo'])->name('test.upload-video');
 
+// Custom Auth Routes
+Route::post('custom-login', [\App\Http\Controllers\Frontend\CustomAuthController::class, 'login'])->name('custom.login');
+
 require __DIR__ . '/auth.php';
 require __DIR__ . '/user.php';
 require __DIR__ . '/admin.php';

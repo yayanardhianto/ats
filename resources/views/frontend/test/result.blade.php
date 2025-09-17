@@ -293,10 +293,24 @@
                                                                         </small>
                                                                     </div>
                                                                 </div>
+                                                            @elseif($answer->answer_text)
+                                                                <div class="alert alert-info">
+                                                                    <div class="d-flex align-items-center mb-3">
+                                                                        <i class="fas fa-file-text text-info me-2"></i>
+                                                                        <strong>{{ __('Text Testimonial') }}</strong>
+                                                                    </div>
+                                                                    <div class="text-break">{{ $answer->answer_text }}</div>
+                                                                    <div class="mt-2">
+                                                                        <small class="text-muted">
+                                                                            <i class="fas fa-info-circle"></i>
+                                                                            {{ __('Text testimonial provided (camera not available)') }}
+                                                                        </small>
+                                                                    </div>
+                                                                </div>
                                                             @else
                                                                 <div class="alert alert-warning">
                                                                     <i class="fas fa-exclamation-triangle"></i>
-                                                                    {{ __('No video was recorded for this question.') }}
+                                                                    {{ __('No answer was provided for this question.') }}
                                                                 </div>
                                                             @endif
                                                         @else

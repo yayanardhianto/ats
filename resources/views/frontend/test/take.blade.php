@@ -254,6 +254,21 @@
                                             </div>
                                             
                                             <input type="hidden" name="video_answer" id="videoAnswer" value="">
+                                            
+                                            <!-- Fallback text input for unsupported browsers -->
+                                            <div id="videoFallback" style="display: none;" class="mt-4">
+                                                <div class="alert alert-info">
+                                                    <i class="fas fa-info-circle me-2"></i>
+                                                    <strong>{{ __('Camera Not Available') }}:</strong> 
+                                                    {{ __('Please provide your testimonial in text format below.') }}
+                                                </div>
+                                                <textarea class="form-control" 
+                                                          name="video_text_fallback" 
+                                                          id="videoTextFallback"
+                                                          rows="5" 
+                                                          placeholder="{{ __('Please provide your testimonial here...') }}"
+                                                          style="resize: vertical;"></textarea>
+                                            </div>
                                         </div>
                                     </div>
                                 @else
@@ -536,6 +551,16 @@ document.addEventListener('DOMContentLoaded', function() {
         formData.append('question_id', {{ $currentQuestion->id }});
         formData.append('token', '{{ request('token') }}');
         
+        // Debug: Log video answer data
+        const videoAnswer = document.getElementById('videoAnswer');
+        const videoTextFallback = document.getElementById('videoTextFallback');
+        if (videoAnswer && videoAnswer.value) {
+            console.log('Saving video answer:', videoAnswer.value.substring(0, 50) + '...');
+        }
+        if (videoTextFallback && videoTextFallback.value) {
+            console.log('Saving video text fallback:', videoTextFallback.value.substring(0, 50) + '...');
+        }
+        
         return fetch('{{ route("test.answer", $session) }}?token={{ request('token') }}', {
             method: 'POST',
             body: formData,
@@ -652,10 +677,10 @@ document.addEventListener('DOMContentLoaded', function() {
         } else {
             // Last question, hide next button and show complete button
             if (nextQuestionBtn) {
-                nextQuestionBtn.style.display = 'none';
+            nextQuestionBtn.style.display = 'none';
             }
             if (completeTestBtn) {
-                completeTestBtn.style.display = 'block';
+            completeTestBtn.style.display = 'block';
             }
         }
     }
@@ -698,6 +723,39 @@ document.addEventListener('DOMContentLoaded', function() {
         completeTestBtn.addEventListener('click', function() {
             if (!testStarted) return;
             console.log('Complete test button clicked');
+            
+            // Check if current question is video record and has unsaved answer
+            const currentQuestionType = '{{ $currentQuestion->question_type ?? "" }}';
+            const videoAnswer = document.getElementById('videoAnswer');
+            const videoTextFallback = document.getElementById('videoTextFallback');
+            
+            if (currentQuestionType === 'video_record') {
+                // Check if there's a video answer or text fallback that needs to be saved
+                const hasVideoAnswer = videoAnswer && videoAnswer.value && videoAnswer.value.trim() !== '';
+                const hasTextFallback = videoTextFallback && videoTextFallback.value && videoTextFallback.value.trim() !== '';
+                
+                console.log('Video record question detected');
+                console.log('Has video answer:', hasVideoAnswer);
+                console.log('Has text fallback:', hasTextFallback);
+                
+                if (hasVideoAnswer || hasTextFallback) {
+                    console.log('Saving video answer before completing test...');
+                    // Save the current video answer first
+                    autoSave().then(() => {
+                        console.log('Video answer saved successfully, proceeding to complete test');
+                        if (confirm('{{ __("Are you sure you want to complete the test? You cannot return to make changes.") }}')) {
+                            completeTest();
+                        }
+                    }).catch(error => {
+                        console.error('Error saving video answer:', error);
+                        alert('{{ __("Error saving your answer. Please try again.") }}');
+                    });
+                    return;
+                } else {
+                    console.log('No video answer to save, proceeding directly to complete test');
+                }
+            }
+            
             if (confirm('{{ __("Are you sure you want to complete the test? You cannot return to make changes.") }}')) {
                 completeTest();
             }
@@ -708,13 +766,13 @@ document.addEventListener('DOMContentLoaded', function() {
         // Save final answer first
         autoSave().then(() => {
             // Submit completion after saving
-            fetch('{{ route("test.complete", $session) }}?token={{ request('token') }}', {
-                method: 'POST',
-                headers: {
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json'
-                }
+        fetch('{{ route("test.complete", $session) }}?token={{ request('token') }}', {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            }
             })
         })
         .then(response => response.json())
@@ -750,13 +808,13 @@ document.addEventListener('DOMContentLoaded', function() {
     // });
     
     // Disable copy-paste
-    document.addEventListener('copy', function(e) {
-        e.preventDefault();
-    });
+    // document.addEventListener('copy', function(e) {
+    //     e.preventDefault();
+    // });
     
-    document.addEventListener('paste', function(e) {
-        e.preventDefault();
-    });
+    // document.addEventListener('paste', function(e) {
+    //     e.preventDefault();
+    // });
     
     // Video recording functionality
     let mediaRecorder;
@@ -783,21 +841,89 @@ document.addEventListener('DOMContentLoaded', function() {
         stopRecordingBtn.addEventListener('click', stopRecording);
         playRecordingBtn.addEventListener('click', playRecording);
         retakeRecordingBtn.addEventListener('click', retakeRecording);
+        
+        // Check camera support on page load
+        checkCameraSupport();
+    }
+    
+    function checkCameraSupport() {
+        const videoFallback = document.getElementById('videoFallback');
+        
+        console.log('Checking camera support...');
+        console.log('Protocol:', location.protocol);
+        console.log('Hostname:', location.hostname);
+        console.log('MediaDevices available:', !!navigator.mediaDevices);
+        console.log('getUserMedia available:', !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia));
+        
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            console.log('Camera not supported');
+            // Show unsupported message and fallback
+            recordingStatus.innerHTML = `
+                <div class="alert alert-warning">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    <strong>{{ __('Camera Not Supported') }}:</strong> 
+                    {{ __('Your browser does not support camera recording. Please use a modern browser like Chrome, Firefox, or Safari.') }}
+                </div>
+            `;
+            if (startRecordingBtn) startRecordingBtn.style.display = 'none';
+            if (videoFallback) videoFallback.style.display = 'block';
+            return;
+        }
+        
+        // Only check HTTPS for non-localhost and non-jezit domains
+        const allowedDomains = ['localhost', '127.0.0.1', 'ats.jezit.id'];
+        const isAllowedDomain = allowedDomains.some(domain => 
+            location.hostname === domain || location.hostname.includes(domain)
+        );
+        
+        console.log('Is allowed domain:', isAllowedDomain);
+        
+        if (location.protocol !== 'https:' && !isAllowedDomain) {
+            console.log('HTTPS required for this domain');
+            // Show HTTPS required message and fallback
+            recordingStatus.innerHTML = `
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <strong>{{ __('HTTPS Required') }}:</strong> 
+                    {{ __('Camera access requires HTTPS. Please use HTTPS to access this feature.') }}
+                </div>
+            `;
+            if (startRecordingBtn) startRecordingBtn.style.display = 'none';
+            if (videoFallback) videoFallback.style.display = 'block';
+            return;
+        }
+        
+        console.log('Camera support check passed');
     }
     
     async function startRecording() {
+        console.log('Starting recording...');
         try {
-            const stream = await navigator.mediaDevices.getUserMedia({ 
-                video: { 
-                    width: { ideal: 1280 },
-                    height: { ideal: 720 }
-                }, 
-                audio: true 
-            });
+            // Try with ideal constraints first
+            let stream;
+            try {
+                console.log('Trying with ideal constraints...');
+                stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { 
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    }, 
+                    audio: true 
+                });
+                console.log('Ideal constraints successful');
+            } catch (constraintError) {
+                console.log('Ideal constraints failed, trying basic constraints:', constraintError);
+                // Fallback to basic constraints
+                stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: true, 
+                    audio: true 
+                });
+                console.log('Basic constraints successful');
+            }
             
             // Show camera preview
-            cameraPreview.srcObject = stream;
-            cameraPreviewContainer.style.display = 'block';
+            if (cameraPreview) cameraPreview.srcObject = stream;
+            if (cameraPreviewContainer) cameraPreviewContainer.style.display = 'block';
             
             mediaRecorder = new MediaRecorder(stream);
             recordedChunks = [];
@@ -811,7 +937,7 @@ document.addEventListener('DOMContentLoaded', function() {
             mediaRecorder.onstop = function() {
                 const blob = new Blob(recordedChunks, { type: 'video/webm' });
                 const url = URL.createObjectURL(blob);
-                videoPreview.src = url;
+                if (videoPreview) videoPreview.src = url;
                 
                 // Upload video to server
                 uploadVideo(blob);
@@ -820,18 +946,18 @@ document.addEventListener('DOMContentLoaded', function() {
                 stream.getTracks().forEach(track => track.stop());
                 
                 // Hide camera preview, show recorded video
-                cameraPreviewContainer.style.display = 'none';
-                videoPreviewContainer.style.display = 'block';
+                if (cameraPreviewContainer) cameraPreviewContainer.style.display = 'none';
+                if (videoPreviewContainer) videoPreviewContainer.style.display = 'block';
                 
                 // Update UI - show play and retake buttons
-                startRecordingBtn.style.display = 'none';
-                stopRecordingBtn.style.display = 'none';
-                playRecordingBtn.style.display = 'inline-block';
-                retakeRecordingBtn.style.display = 'inline-block';
+                if (startRecordingBtn) startRecordingBtn.style.display = 'none';
+                if (stopRecordingBtn) stopRecordingBtn.style.display = 'none';
+                if (playRecordingBtn) playRecordingBtn.style.display = 'inline-block';
+                if (retakeRecordingBtn) retakeRecordingBtn.style.display = 'inline-block';
                 
-                recordingStatus.textContent = '{{ __("Recording completed! You can play it back or retake.") }}';
-                recordingTimerElement.style.display = 'none';
-                recordingIndicator.style.display = 'none';
+                if (recordingStatus) recordingStatus.textContent = '{{ __("Recording completed! You can play it back or retake.") }}';
+                if (recordingTimerElement) recordingTimerElement.style.display = 'none';
+                if (recordingIndicator) recordingIndicator.style.display = 'none';
                 
                 clearInterval(recordingTimer);
             };
@@ -840,21 +966,54 @@ document.addEventListener('DOMContentLoaded', function() {
             recordingStartTime = Date.now();
             
             // Update UI - show stop button, hide start button
-            startRecordingBtn.style.display = 'none';
-            stopRecordingBtn.style.display = 'inline-block';
-            playRecordingBtn.style.display = 'none';
-            retakeRecordingBtn.style.display = 'none';
+            if (startRecordingBtn) startRecordingBtn.style.display = 'none';
+            if (stopRecordingBtn) stopRecordingBtn.style.display = 'inline-block';
+            if (playRecordingBtn) playRecordingBtn.style.display = 'none';
+            if (retakeRecordingBtn) retakeRecordingBtn.style.display = 'none';
             
-            recordingStatus.textContent = '{{ __("Recording... Click stop when finished") }}';
-            recordingTimerElement.style.display = 'block';
-            recordingIndicator.style.display = 'block';
+            if (recordingStatus) recordingStatus.textContent = '{{ __("Recording... Click stop when finished") }}';
+            if (recordingTimerElement) recordingTimerElement.style.display = 'block';
+            if (recordingIndicator) recordingIndicator.style.display = 'block';
             
             // Start timer
             recordingTimer = setInterval(updateVideoTimer, 1000);
             
         } catch (error) {
             console.error('Error accessing camera:', error);
-            alert('{{ __("Unable to access camera. Please check your permissions and try again.") }}');
+            
+            // Show specific error message based on error type
+            let errorMessage = '{{ __("Unable to access camera. Please check your permissions and try again.") }}';
+            
+            if (error.name === 'NotAllowedError') {
+                errorMessage = '{{ __("Camera access denied. Please allow camera permission and try again.") }}';
+            } else if (error.name === 'NotFoundError') {
+                errorMessage = '{{ __("No camera found. Please connect a camera and try again.") }}';
+            } else if (error.name === 'NotReadableError') {
+                errorMessage = '{{ __("Camera is already in use by another application. Please close other applications and try again.") }}';
+            } else if (error.name === 'OverconstrainedError') {
+                errorMessage = '{{ __("Camera constraints cannot be satisfied. Please try with different camera settings.") }}';
+            } else if (error.name === 'SecurityError') {
+                errorMessage = '{{ __("Camera access blocked due to security restrictions. Please use HTTPS or localhost.") }}';
+            }
+            
+            // Show error in UI instead of alert
+            recordingStatus.innerHTML = `
+                <div class="alert alert-danger">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    <strong>{{ __('Camera Error') }}:</strong> ${errorMessage}
+                    <br><small class="text-muted">Error: ${error.name} - ${error.message}</small>
+                </div>
+            `;
+            
+            // Show fallback text input
+            const videoFallback = document.getElementById('videoFallback');
+            if (videoFallback) videoFallback.style.display = 'block';
+            
+            // Hide recording controls
+            if (startRecordingBtn) startRecordingBtn.style.display = 'none';
+            if (stopRecordingBtn) stopRecordingBtn.style.display = 'none';
+            if (playRecordingBtn) playRecordingBtn.style.display = 'none';
+            if (retakeRecordingBtn) retakeRecordingBtn.style.display = 'none';
         }
     }
     
@@ -865,35 +1024,35 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     function playRecording() {
-        if (videoPreview.src) {
+        if (videoPreview && videoPreview.src) {
             videoPreview.play();
         }
     }
     
     function retakeRecording() {
         // Reset UI - show start button, hide others
-        startRecordingBtn.style.display = 'inline-block';
-        stopRecordingBtn.style.display = 'none';
-        playRecordingBtn.style.display = 'none';
-        retakeRecordingBtn.style.display = 'none';
+        if (startRecordingBtn) startRecordingBtn.style.display = 'inline-block';
+        if (stopRecordingBtn) stopRecordingBtn.style.display = 'none';
+        if (playRecordingBtn) playRecordingBtn.style.display = 'none';
+        if (retakeRecordingBtn) retakeRecordingBtn.style.display = 'none';
         
         // Hide previews
-        cameraPreviewContainer.style.display = 'none';
-        videoPreviewContainer.style.display = 'none';
+        if (cameraPreviewContainer) cameraPreviewContainer.style.display = 'none';
+        if (videoPreviewContainer) videoPreviewContainer.style.display = 'none';
         
-        recordingStatus.textContent = '{{ __("Click the red button to start recording") }}';
-        recordingTimerElement.style.display = 'none';
-        recordingIndicator.style.display = 'none';
-        videoAnswer.value = '';
+        if (recordingStatus) recordingStatus.textContent = '{{ __("Click the red button to start recording") }}';
+        if (recordingTimerElement) recordingTimerElement.style.display = 'none';
+        if (recordingIndicator) recordingIndicator.style.display = 'none';
+        if (videoAnswer) videoAnswer.value = '';
         
         // Clear previous recording
-        if (videoPreview.src) {
+        if (videoPreview && videoPreview.src) {
             URL.revokeObjectURL(videoPreview.src);
             videoPreview.src = '';
         }
         
         // Stop camera if running
-        if (cameraPreview.srcObject) {
+        if (cameraPreview && cameraPreview.srcObject) {
             cameraPreview.srcObject.getTracks().forEach(track => track.stop());
             cameraPreview.srcObject = null;
         }
@@ -905,7 +1064,9 @@ document.addEventListener('DOMContentLoaded', function() {
         const elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
         const minutes = Math.floor(elapsed / 60);
         const seconds = elapsed % 60;
-        timerDisplay.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        if (timerDisplay) {
+            timerDisplay.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
     }
     
     async function uploadVideo(blob) {
@@ -922,7 +1083,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (response.ok) {
                 const result = await response.json();
                 if (result.success) {
-                    videoAnswer.value = result.video_url;
+                    if (videoAnswer) videoAnswer.value = result.video_url;
                     console.log('Video uploaded successfully:', result.video_url);
                 } else {
                     console.error('Video upload failed:', result.message);
@@ -936,7 +1097,7 @@ document.addEventListener('DOMContentLoaded', function() {
             alert('{{ __("Error uploading video. Please try again.") }}');
         }
     }
-
+    
     // Scale slider functionality
     const scaleSlider = document.getElementById('scale_value');
     const scaleDisplay = document.getElementById('scale-display');
@@ -1168,7 +1329,7 @@ document.addEventListener('DOMContentLoaded', function() {
             font-size: 1rem !important;
         }
     }
-
+    
     /* Scale slider styles */
     .scale-slider {
         height: 8px;
